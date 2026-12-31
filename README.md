@@ -12,6 +12,13 @@
 https://github.com/robinlg/dsh-codebuddy-cli
 ```
 
+> [!IMPORTANT]
+> npm 上的 `dsh-codebuddy-cli` 由原项目维护。下文使用这个包名的安装和更新命令适用于原版。试用此 Fork 请使用上面的仓库地址。
+
+### 发布此 Fork
+
+推送到 `main` 只运行测试、打包和模拟发布。首发时，维护者需将 GitHub Actions 仓库变量 `NPM_SCOPE` 设为 npm 用户名（不含 `@`），用同一用户名构建并发布 `@用户名/dsh-codebuddy-cli`，再将 npm 可信发布者绑定到本仓库的 `release.yml`。后续推送与 `package.json` 版本一致的 `v<版本号>` 标签即可发布。未配置用户名时，预览包使用 `@dsh-preview`，发布标签会被拒绝。
+
 ## 账号与数据流向
 
 - 登录、续期、积分查询和官方模型请求使用 CodeBuddy 服务。推理会发送 DSH 提供的对话上下文，可能包括工具结果、文件片段及图片。请先确认内容可以交给所选服务处理。
