@@ -45,6 +45,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
 /** Stable browser-plugin name. */
 export const name = 'dsh-codebuddy-cli-client'
+declare const __DSH_PLUGIN_PACKAGE__: string
+const pluginPackage = typeof __DSH_PLUGIN_PACKAGE__ === 'string' ? __DSH_PLUGIN_PACKAGE__ : 'dsh-codebuddy-cli'
 
 /**
  * The sidebar row id and its `main` panel key.
@@ -149,7 +151,7 @@ export function apply(ctx: ClientContext): void {
         attempt('bundle configuration page', () => {
           ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
             name: 'plugins.bundle.config',
-            key: 'dsh-codebuddy-cli',
+            key: pluginPackage,
             locale: namespace,
             inject: (): CodeBuddyConfigPageInjected => ({ t }),
           }, CodeBuddyConfigPage))
@@ -158,7 +160,7 @@ export function apply(ctx: ClientContext): void {
         attempt('row configuration page', () => {
           ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
             name: 'plugins.row.config',
-            key: 'dsh-codebuddy-cli#llm-codebuddy-cli',
+            key: `${pluginPackage}#llm-codebuddy-cli`,
             locale: namespace,
             inject: (): CodeBuddyConfigPageInjected => ({ t }),
           }, CodeBuddyConfigPage))

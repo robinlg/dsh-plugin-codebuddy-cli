@@ -3,12 +3,10 @@ import { basename, resolve as resolvePath, dirname, relative } from 'node:path'
 import { transform } from 'lightningcss'
 import type { UserConfig } from 'tsdown'
 
-const PLUGIN_ID = 'dsh-codebuddy-cli'
-
-/** Read the npm version once so the build injects it into src/version.ts. */
-const PACKAGE_VERSION = JSON.parse(
+/** npm builds use a scoped package name, GitHub builds keep the original ID. */
+const { name: PLUGIN_ID, version: PACKAGE_VERSION } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
-).version as string
+) as { name: string, version: string }
 
 /** Build-time define map; `src/version.ts` reads `__DSH_CODEBUDDY_CLI_VERSION__`. */
 const VERSION_DEFINE = { __DSH_CODEBUDDY_CLI_VERSION__: JSON.stringify(PACKAGE_VERSION) }
@@ -121,6 +119,7 @@ export default [
     clean: false,
     define: {
       ...VERSION_DEFINE,
+      __DSH_PLUGIN_PACKAGE__: JSON.stringify(PLUGIN_ID),
       'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production'),
       'import.meta.env.MODE': JSON.stringify(process.env.NODE_ENV ?? 'production'),
       'import.meta.env': JSON.stringify({ MODE: process.env.NODE_ENV ?? 'production' }),

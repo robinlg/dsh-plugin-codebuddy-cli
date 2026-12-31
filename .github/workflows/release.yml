@@ -1,54 +1,57 @@
-name: Publish Package
+name: Publish to npm
 
-# 发布 npm 包：
-#   - GitHub Packages：用 GITHUB_TOKEN 发布 @fu827707013/dsh-codebuddy-cli（打 tag 发布 release 时触发）
-#   - npmjs：用 npm Trusted Publisher（OIDC）发布 dsh-codebuddy-cli，免 token、免 OTP
-# 触发：GitHub Release 发布（打 tag 发布 release 即触发）或手动 workflow_dispatch。
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
-jobs:
-  publish-github-packages:
-    name: Publish to GitHub Packages
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          registry-url: 'https://npm.pkg.github.com'
-          # scope 必须与 GitHub 用户名一致，GitHub npm 注册表不接受无 scope 包名
-          scope: '@fu827707013'
-      - name: Retag as scoped package for GitHub Packages
-        # 只在 CI 里临时把包名改成 @fu827707013/dsh-codebuddy-cli，
-        # 不动仓库源码里 npmjs 用的无 scope 包名 dsh-codebuddy-cli
-        run: npm pkg set name="@fu827707013/dsh-codebuddy-cli"
-      - name: Publish
-        run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+permissions:
+  contents: read
 
-  publish-npmjs:
-    name: Publish to npmjs (OIDC)
-    # npm Trusted Publisher（OIDC）：workflow 必须有 id-token: write，
-    # npm CLI 自动检测 OIDC 环境并换取一次性发布凭证，无需任何 npm token。
-    # 前置：在 npmjs.com 包设置页配置 Trusted Publisher
-    #   （GitHub Actions / fu827707013 / dsh-codebuddy-cli / release.yml）。
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.11
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build and check the DSH package
+        env:
+          NPM_SCOPE: ${{ vars.NPM_SCOPE || (github.ref_type != 'tag' && 'dsh-preview') || '' }}
+        run: node scripts/pack-npm.mjs release
+      - run: npm publish release/*.tgz --ignore-scripts --access public --tag latest --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: release/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    if: github.repository == 'robinlg/dsh-codebuddy-cli' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # OIDC 必需
+      id-token: write
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v6
         with:
-          # 注意：不设 registry-url —— OIDC 握手由 npm CLI 自动完成，
-          # 显式 .npmrc 认证反而会干扰 trusted publisher 流程。
-          node-version: '24' # 内置 npm >= 11，满足 OIDC/trusted publishing 要求
-      - name: Publish with provenance
-        run: npm publish --provenance --access public
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: release
+      - run: npm publish release/*.tgz --ignore-scripts --provenance --access public --tag latest
