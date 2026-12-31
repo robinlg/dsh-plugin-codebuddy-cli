@@ -4,6 +4,30 @@
 
 复用 CodeBuddy CLI（CodeBuddy Code）的登录态，把 CodeBuddy 当前提供的模型（GLM-5.4、GLM-5.3、DeepSeek-V4.1-Flash、DeepSeek-V4-Pro、Kimi-K3.1-Pro、MiniMax-M4、Hy4、Step-5 等，以服务端实时清单为准）自动接入 DeepSeek Harness，实现在 DSH 对话窗口里零配置使用。
 
+## 安装此 Fork
+
+在 DSH 的「插件 → 添加插件」中粘贴以下仓库地址。已有原版时请先切换安装来源，避免重复加载。
+
+```text
+https://github.com/robinlg/dsh-codebuddy-cli
+```
+
+## 账号与数据流向
+
+- 登录、续期、积分查询和官方模型请求使用 CodeBuddy 服务。推理会发送 DSH 提供的对话上下文，可能包括工具结果、文件片段及图片。请先确认内容可以交给所选服务处理。
+- 自定义模型会将对话和该模型的 API Key 发送到本机配置的地址。只使用自己信任的服务。插件不会把 CodeBuddy 的登录凭据作为自定义模型的认证信息。
+- 图片消息中的 HTTP(S) 图片可能触发独立下载，图片服务器会看到请求来源和所请求的路径。图片请求不附带账号认证头。插件的接口请求和图片下载禁止自动跟随重定向。
+- 登录凭据以明文保存在本机用户目录。不要分享账号文件、包含密钥的配置、登录链接或未脱敏日志。
+
+## CLI 模型同步试用版
+
+此分支基于 [原项目](https://github.com/fu827707013/dsh-codebuddy-cli) 的 0.6.0 开发，沿用相同插件 ID。试用时请保留一个安装来源。安装前先用本机 CodeBuddy CLI 登录并打开模型列表。
+
+- 插件按用户和企业匹配 CLI 的模型缓存，保留 CLI 顺序、默认上下文、推理档位和倍率。启动、切换账号、手动刷新以及每 10 分钟重新读取一次。缺少匹配缓存时尝试个人目录。CLI 缓存的更新由 CodeBuddy CLI 负责。
+- 在「可选模型」中勾选需要显示的模型并保存。账号权限及可用性以服务端实际响应为准。
+- 「自定义」来自本机 `~/.codebuddy/models.json`。支持使用 HTTPS 或本机回环 HTTP 的 OpenAI 兼容流式 Chat Completions 服务。选择后，对话内容将发往该模型配置的服务，并使用该条目的密钥。插件不会转发 CodeBuddy 登录信息。请只使用信任的服务，分发插件时不要附带本机配置。
+- 本分支可从本地构建目录安装。下方 npm 和原项目仓库的安装链接对应上游版本。
+
 ## 功能
 
 - **开箱即用**：只要在本机用 CodeBuddy CLI 登录过一次，安装并启用插件后即可在 DSH 中直接使用，无需额外配置。
@@ -28,7 +52,7 @@
 
 > **从本仓库的本地构建安装（尚未发布到 npm 时）**：在 DSH 中调用 `plugin_manager(action: "install_bundle", target: "<克隆目录>/dsh-codebuddy-cli")`，或执行 `dsh plugin --profile <profile> add <克隆目录>/dsh-codebuddy-cli`。目录安装是 link 方式，安装后不要移动或删除克隆目录；更新源码后重新 `pnpm run build` 并重载插件即可。
 
-本插件 `0.6.0` 面向 **DSH `0.4.0-rc.1` 及以上、`0.5.0` 以下**（`engines.dsh: ^0.4.0-rc.1`），基于上游 `v0.5.1` 的模型目录刷新、每模型上限覆盖等改动，在 **DSH `0.4.0-rc.1`** 上重新构建并验证：
+上游插件 `0.6.0` 面向 **DSH `0.4.0-rc.1` 及以上、`0.5.0` 以下**（`engines.dsh: ^0.4.0-rc.1`），基于上游 `v0.5.1` 的模型目录刷新、每模型上限覆盖等改动，在 **DSH `0.4.0-rc.1`** 上重新构建并验证：
 
 - 宿主与构建依赖升级到 DSH `0.4.0-rc.1`（Cordis 4.3、Schemastery 3.21、pi-ai 1.11、React 19.3）；0.4 的 `PiAiAdapter` 仍读取 `modelErrors`、`configuredMaxTokens`、`piProvider` 与同一组图片预算字段，插件的 resolved profile 无需改写。
 - 客户端继续使用 `settings.section`、`plugins.bundle.config` / `plugins.row.config`、`sidebar.panellist` / `main` 与 `conversation.composer.dock`，这些槽位在 0.4 下均正常激活。
@@ -99,7 +123,7 @@ dsh plugin --profile web exec dsh-codebuddy-cli logout                          
 
 - 在 **Windows** 的 DSH Desktop profile（`0.4.0-rc.1`、Node 24.22+）下验证通过；macOS / Linux 走同样的目录探测逻辑但未做实测。WSL 需保证 Windows 环境变量可见，否则请用 `CODEBUDDY_CLI_AUTH_FILE` 指定实际位置。
 - 依赖 CodeBuddy CLI 的客户端接口（非官方开放 API），CLI 更新后插件可能需要随之调整。
-- 模型清单以服务端数据为准：启动后拉取并按 TTL 刷新，失败按退避间隔重试，拉取完成后会发出 `llm/models-updated` 通知 DSH 刷新选择器。拉取失败期间回退到内置的静态清单（18 个模型，随版本更新）并在卡片上标注「静态兜底」；「可选模型」页提供「刷新模型目录」按钮，可立即重试，不必重启 DSH。静态兜底不参与 `enabledModels` 的失效判定（#18）；它只作离线兜底，不代表已安装 CLI 的实时模型列表。
+- 优先使用当前账号的 CLI 模型清单，启动后读取并定期刷新，失败按退避间隔重试，拉取完成后会发出 `llm/models-updated` 通知 DSH 刷新选择器。拉取失败期间回退到内置的静态清单（18 个模型，随版本更新）并在卡片上标注「静态兜底」；「可选模型」页提供「刷新模型目录」按钮，可立即重试，不必重启 DSH。静态兜底不参与 `enabledModels` 的失效判定（#18）；它只作离线兜底，不代表已安装 CLI 的实时模型列表。
 - 粘贴 Token 添加账号**不适用于**密码登录与企业 SSO：这两种方式都必须走浏览器交互，Token 无法替代。同时，若服务端已把该会话标记为失效（返回 `12153 Offline user session not found`），则 `access_token` 与 `refresh_token` 会一起失效，只能重新登录后再粘贴。
 - 粘贴的 Token 以明文保存在本机 `$DSH_HOME/.codebuddy-cli-accounts.json`（权限 `600`），请勿把该文件提交到版本库或分享给他人；使用他人的 Token 会消耗对方账号的额度。
 - 上游在每次刷新时**轮换 `refresh_token`，且旧值在服务端仍保持有效**。因此若同一个 `refresh_token` 被多个客户端（例如另一个脚本或另一台机器）同时使用，各方各自轮换出的新值互不知情，会持续互相作废。请确保一个账号的 Token 只被一处使用。

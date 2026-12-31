@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { basename, resolve as resolvePath, dirname } from 'node:path'
+import { basename, resolve as resolvePath, dirname, relative } from 'node:path'
 import { transform } from 'lightningcss'
 import type { UserConfig } from 'tsdown'
 
@@ -61,11 +61,11 @@ const dshCssModulesInline = {
     // The importer is always a source file of this plugin; resolve the
     // stylesheet relative to it exactly as the host preset does.
     const path = importer === undefined ? source : resolvePath(dirname(importer), source)
-    return CSS_VIRTUAL_PREFIX + path + CSS_VIRTUAL_SUFFIX
+    return CSS_VIRTUAL_PREFIX + relative(import.meta.dirname, path) + CSS_VIRTUAL_SUFFIX
   },
   async load(virtualId: string) {
     if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
-    const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+    const fileId = resolvePath(import.meta.dirname, virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length))
     // The virtual id otherwise hides the physical stylesheet from Rolldown's watch graph.
     this.addWatchFile(fileId)
     const source = readFileSync(fileId)

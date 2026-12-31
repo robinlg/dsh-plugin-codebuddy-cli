@@ -493,7 +493,7 @@ export class CodeBuddyCredentialStore {
     } catch (error: unknown) {
       if (credential.expiresAtMs > Date.now() + 30_000) return credential
       throw new Error(
-        `codebuddy-cli: token refresh failed and the access token is expired (${String(error)});`
+        `codebuddy-cli: token refresh failed and the access token is expired;`
         + ' run the CodeBuddy CLI once to sign in again',
       )
     }

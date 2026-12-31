@@ -204,6 +204,8 @@ export interface CodeBuddyWebRateMap {
  * re-derives that rule.
  */
 export interface CodeBuddyWebModelChoice {
+  contextWindow?: number
+  defaultEffort?: string
   id: string
   name: string
   /** Whether this model is currently offered in the model pickers. */

@@ -21,6 +21,7 @@ import { Readable } from 'node:stream'
 import type { CodeBuddyCredentialStore } from './auth.ts'
 import type { CodeBuddyCatalog } from './catalog.ts'
 import { hostIsLoopback, originIsLoopback } from './loopback.ts'
+import { customChat, customRequest } from './cli-models.ts'
 import { prepareChatBody, inlineRemoteImages, CodeBuddyUpstreamClient, type UpstreamErrorKind } from './upstream.ts'
 
 /** Minimal logger surface the plugin context already provides. */
@@ -202,24 +203,34 @@ export function createCodeBuddyShim(options: CodeBuddyShimOptions): CodeBuddyShi
       writeOpenAIError(res, 415, 'unsupported_media_type', 'Content-Type must be application/json')
       return
     }
-    let credential
+    const raw = (await readBody(req)).toString('utf8')
+    const controller = new AbortController()
+    res.on('close', () => controller.abort())
+    let local
     try {
-      credential = await store.resolve()
-    } catch (error: unknown) {
-      writeOpenAIError(res, 401, 'not_signed_in', String(error))
+      local = customRequest(raw)
+    } catch {
+      writeOpenAIError(res, 400, 'invalid_request', 'Invalid JSON')
       return
     }
-
-    const raw = (await readBody(req)).toString('utf8')
-    // Two passes, in this order: the sync normalizers run first so a malformed
-    // block never reaches the fetch, then remote images are inlined. Inlining is
-    // async (it fetches) and therefore cannot live inside prepareChatBody.
-    const normalized = prepareChatBody(raw)
-    const prepared = await inlineRemoteImages(normalized, fetch)
-
-    const controller = new AbortController()
-    req.on('close', () => controller.abort())
-    const result = await client.chatStream(credential, prepared, controller.signal)
+    let result
+    if (local) {
+      if (!catalog.current().some(entry => entry.id === local.model)) {
+        writeOpenAIError(res, 400, 'unknown_model', 'Custom model is not in the current catalog')
+        return
+      }
+      result = await customChat(local, controller.signal)
+    } else {
+      let credential
+      try {
+        credential = await store.resolve()
+      } catch (error: unknown) {
+        writeOpenAIError(res, 401, 'not_signed_in', String(error))
+        return
+      }
+      const prepared = await inlineRemoteImages(prepareChatBody(raw), fetch)
+      result = await client.chatStream(credential, prepared, controller.signal)
+    }
 
     if (!result.ok) {
       writeOpenAIError(

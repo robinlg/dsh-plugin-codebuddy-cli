@@ -416,7 +416,7 @@ function resolveUpstreamBilling(wrapped: Record<string, unknown>): { billing: Co
     }
   }
   // A `x0.00` multiplier means the model is currently free.
-  const free = credits !== undefined && /^x?0\.0+$/u.test(credits)
+  const free = credits !== undefined && /^x?0\.0+$/u.test(normalizeCredits(credits) ?? '')
   return {
     billing: {
       ...credits === undefined ? {} : { credits },
@@ -424,6 +424,57 @@ function resolveUpstreamBilling(wrapped: Record<string, unknown>): { billing: Co
       free,
     },
   }
+}
+
+function defaultContextWindow(model: Record<string, unknown>, maximum: number): number {
+  const window = model['contextWindow']
+  const length = (window as { defaultLength?: unknown } | undefined)?.defaultLength
+  return typeof length === 'number' && Number.isSafeInteger(length) && length > 0 && length <= maximum
+    ? length : maximum
+}
+
+/** The CLI product cache and the personal API use the same agent/model schema. */
+export function parseCliCatalog(value: unknown): readonly CodeBuddyUpstreamModel[] {
+  const data = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const rawModels = Array.isArray(data['models']) ? data['models'] : []
+  const agents = Array.isArray(data['agents']) ? data['agents'] : []
+  let cliIds: readonly string[] | undefined
+  for (const agent of agents) {
+    if (typeof agent === 'object' && agent !== null) {
+      const wrapped = agent as Record<string, unknown>
+      if (wrapped['name'] === 'cli' && Array.isArray(wrapped['models'])) {
+        cliIds = wrapped['models'].filter((id): id is string => typeof id === 'string')
+        break
+      }
+    }
+  }
+  if (cliIds === undefined || cliIds.length === 0) {
+    throw new Error('codebuddy model catalog lists no cli agent models')
+  }
+  const byId = new Map<string, CodeBuddyUpstreamModel>()
+  for (const model of rawModels) {
+    if (typeof model !== 'object' || model === null) continue
+    const wrapped = model as Record<string, unknown>
+    const id = typeof wrapped['id'] === 'string' ? wrapped['id'] : ''
+    if (id === '' || id.startsWith('custom-local:') || wrapped['disabled'] === true) continue
+    const input = typeof wrapped['maxInputTokens'] === 'number' ? wrapped['maxInputTokens'] : 0
+    const output = typeof wrapped['maxOutputTokens'] === 'number' ? wrapped['maxOutputTokens'] : 0
+    if (input <= 0 || output <= 0) continue
+    byId.set(id, {
+      id,
+      name: typeof wrapped['name'] === 'string' && wrapped['name'] !== '' ? wrapped['name'] : id,
+      contextWindow: defaultContextWindow(wrapped, input),
+      maxTokens: output,
+      supportsImages: wrapped['supportsImages'] === true && wrapped['disabledMultimodal'] !== true,
+      ...resolveUpstreamReasoning(wrapped),
+      ...resolveUpstreamBilling(wrapped),
+    })
+  }
+  const models = [...new Set(cliIds)]
+    .map(id => byId.get(id))
+    .filter((model): model is CodeBuddyUpstreamModel => model !== undefined)
+  if (models.length === 0) throw new Error('codebuddy model catalog resolved to an empty list')
+  return models
 }
 
 /** Session-invalidation markers that mean "sign in again in the CodeBuddy app". */
@@ -558,6 +609,13 @@ export function prepareChatBody(source: string): string {
   const obj = body as Record<string, unknown>
   obj['stream'] = true
   normalizeDeveloperRole(obj)
+  // Claude's chat endpoint rejects requests without a system message (11133).
+  // Preserve DSH's actual instructions and any explicit output budget.
+  const messages = obj['messages']
+  if (typeof obj['model'] === 'string' && obj['model'].startsWith('claude-') &&
+      Array.isArray(messages) && messages.length > 0 && !messages.some(m => m?.role === 'system')) {
+    messages.unshift({ role: 'system', content: 'You are a helpful assistant.' })
+  }
   normalizeMessageContent(obj)
   neutralizeHarnessFingerprints(obj)
   normalizeToolChoice(obj)
@@ -902,7 +960,9 @@ async function fetchAsDataUrl(
   const controller = new AbortController()
   const timer = setTimeout(() => { controller.abort() }, timeoutMs)
   try {
-    const response = await fetchImpl(url, { signal: controller.signal })
+    const src = new URL(url)
+    if (src.username || src.password) return { ok: false, reason: 'credentials in URL' }
+    const response = await fetchImpl(url, { signal: controller.signal, redirect: 'error', credentials: 'omit' })
     if (!response.ok) return { ok: false, reason: `http ${response.status}` }
     const declared = Number(response.headers.get('content-length') ?? '')
     if (Number.isFinite(declared) && declared > maxBytes) {
@@ -952,7 +1012,7 @@ async function readEnvelope(response: Response): Promise<Envelope> {
   try {
     parsed = JSON.parse(text)
   } catch {
-    throw new Error(`codebuddy upstream returned non-JSON (http ${response.status}): ${text.slice(0, 160)}`)
+    throw new Error(`codebuddy upstream returned non-JSON (http ${response.status})`)
   }
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error(`codebuddy upstream returned an unexpected document (http ${response.status})`)
@@ -969,7 +1029,7 @@ async function readEnvelope(response: Response): Promise<Envelope> {
 /** Fail an envelope whose business code is non-zero, classified like HTTP errors. */
 function envelopeError(status: number, envelope: Envelope): Error {
   const kind = classifyUpstreamError(status, envelope.msg)
-  return new Error(`codebuddy upstream ${kind} (http ${status}): ${envelope.msg.slice(0, 160)}`)
+  return new Error(`codebuddy upstream ${kind} (http ${status}, code ${envelope.code})`)
 }
 
 /**
@@ -998,27 +1058,31 @@ export class CodeBuddyUpstreamClient {
     let response: Response
     try {
       response = await fetch(`${chatBase(credential)}/v2/chat/completions`, {
+        redirect: 'error',
         method: 'POST',
         headers: { ...chatHeaders(credential), 'Authorization': `Bearer ${credential.accessToken}` },
         body: bodyJson,
         ...signal === undefined ? {} : { signal },
       })
     } catch (error: unknown) {
-      return { ok: false, status: 0, kind: 'server', message: `transport error: ${String(error)}` }
+      return { ok: false, status: 0, kind: 'server', message: 'transport error' }
     }
     if (response.ok) return { ok: true, response }
     const text = (await response.text()).slice(0, ERROR_BODY_LIMIT)
+    const code = text.match(/"code"\s*:\s*(\d{1,6})\b/u)?.[1]
     return {
       ok: false,
       status: response.status,
       kind: classifyUpstreamError(response.status, text),
-      message: text,
+      // Responses can echo request content or credentials. Retain only a numeric diagnostic.
+      message: code ? `request failed (code ${code})` : 'request failed',
     }
   }
 
   /** POST the token-refresh endpoint; the caller merges the outcome. */
   async refreshToken(credential: CodeBuddyCredential): Promise<CodeBuddyRefreshOutcome> {
     const response = await fetch(`${chatBase(credential)}/v2/plugin/auth/token/refresh`, {
+      redirect: 'error',
       method: 'POST',
       headers: refreshHeaders(credential),
       signal: AbortSignal.timeout(JSON_TIMEOUT_MS),
@@ -1043,6 +1107,7 @@ export class CodeBuddyUpstreamClient {
   /** GET the personal model catalog and keep the `cli` agent's models only. */
   async fetchModels(credential: CodeBuddyCredential): Promise<readonly CodeBuddyUpstreamModel[]> {
     const response = await fetch(`${chatBase(credential)}/console/enterprises/personal/models`, {
+      redirect: 'error',
       headers: {
         'Authorization': `Bearer ${credential.accessToken}`,
         'Accept': 'application/json',
@@ -1054,48 +1119,7 @@ export class CodeBuddyUpstreamClient {
     })
     const envelope = await readEnvelope(response)
     if (!response.ok || envelope.code !== 0) throw envelopeError(response.status, envelope)
-    const data = typeof envelope.data === 'object' && envelope.data !== null
-      ? envelope.data as Record<string, unknown>
-      : {}
-    const rawModels = Array.isArray(data['models']) ? data['models'] : []
-    const agents = Array.isArray(data['agents']) ? data['agents'] : []
-    let cliIds: readonly string[] | undefined
-    for (const agent of agents) {
-      if (typeof agent === 'object' && agent !== null) {
-        const wrapped = agent as Record<string, unknown>
-        if (wrapped['name'] === 'cli' && Array.isArray(wrapped['models'])) {
-          cliIds = wrapped['models'].filter((id): id is string => typeof id === 'string')
-          break
-        }
-      }
-    }
-    if (cliIds === undefined || cliIds.length === 0) {
-      throw new Error('codebuddy model catalog lists no cli agent models')
-    }
-    const byId = new Map<string, CodeBuddyUpstreamModel>()
-    for (const model of rawModels) {
-      if (typeof model !== 'object' || model === null) continue
-      const wrapped = model as Record<string, unknown>
-      const id = typeof wrapped['id'] === 'string' ? wrapped['id'] : ''
-      if (id === '' || wrapped['disabled'] === true) continue
-      const input = typeof wrapped['maxInputTokens'] === 'number' ? wrapped['maxInputTokens'] : 0
-      const output = typeof wrapped['maxOutputTokens'] === 'number' ? wrapped['maxOutputTokens'] : 0
-      if (input <= 0 || output <= 0) continue
-      byId.set(id, {
-        id,
-        name: typeof wrapped['name'] === 'string' && wrapped['name'] !== '' ? wrapped['name'] : id,
-        contextWindow: input,
-        maxTokens: output,
-        supportsImages: wrapped['supportsImages'] === true && wrapped['disabledMultimodal'] !== true,
-        ...resolveUpstreamReasoning(wrapped),
-        ...resolveUpstreamBilling(wrapped),
-      })
-    }
-    const models = cliIds
-      .map(id => byId.get(id))
-      .filter((model): model is CodeBuddyUpstreamModel => model !== undefined)
-    if (models.length === 0) throw new Error('codebuddy model catalog resolved to an empty list')
-    return models
+    return parseCliCatalog(envelope.data)
   }
 
   /** POST the billing endpoint for the aggregated remaining credit. */
@@ -1111,6 +1135,7 @@ export class CodeBuddyUpstreamClient {
       date.getSeconds().toString().padStart(2, '0'),
     ].join(':')
     const response = await fetch(`${billingBase(credential)}/v2/billing/meter/get-user-resource`, {
+      redirect: 'error',
       method: 'POST',
       headers: billingHeaders(credential),
       body: JSON.stringify({
@@ -1262,6 +1287,7 @@ export class CodeBuddyUpstreamClient {
       let response: Response
       try {
         response = await fetch(url, {
+          redirect: 'error',
           method: 'POST',
           headers: billingHeaders(credential),
           body: JSON.stringify({
@@ -1273,7 +1299,7 @@ export class CodeBuddyUpstreamClient {
           signal: AbortSignal.timeout(JSON_TIMEOUT_MS),
         })
       } catch (error: unknown) {
-        lastError = `transport error: ${String(error)}`
+        lastError = 'transport error'
         break
       }
       let envelope: Envelope
@@ -1284,7 +1310,7 @@ export class CodeBuddyUpstreamClient {
         break
       }
       if (!response.ok || (envelope.code !== 0 && envelope.code !== 200)) {
-        lastError = envelope.msg.trim() === '' ? `http ${response.status}` : envelope.msg
+        lastError = `http ${response.status}, code ${envelope.code}`
         break
       }
       const data = typeof envelope.data === 'object' && envelope.data !== null
@@ -1415,13 +1441,14 @@ export class CodeBuddyUpstreamClient {
     let response: Response
     try {
       response = await fetch(`${CN_CHAT_BASE}${CN_CHECKIN_PATH}`, {
+        redirect: 'error',
         method: 'POST',
         headers: checkInHeaders(credential),
         body: '{}',
         signal: AbortSignal.timeout(JSON_TIMEOUT_MS),
       })
     } catch (error: unknown) {
-      return { status: 'failed', message: `transport error: ${String(error)}` }
+      return { status: 'failed', message: 'transport error' }
     }
     let envelope: Envelope
     try {
@@ -1430,13 +1457,13 @@ export class CodeBuddyUpstreamClient {
       return { status: 'failed', message: error instanceof Error ? error.message : String(error) }
     }
     if (response.ok && envelope.code === 0) {
-      return { status: 'ok', message: envelope.msg.trim() === '' ? 'checked in' : envelope.msg }
+      return { status: 'ok', message: 'success' }
     }
     const message = envelope.msg.trim() === '' ? `http ${response.status}` : envelope.msg
     const lowered = message.toLowerCase()
     for (const marker of CHECKIN_ALREADY_MARKERS) {
-      if (lowered.includes(marker.toLowerCase())) return { status: 'already', message }
+      if (lowered.includes(marker.toLowerCase())) return { status: 'already', message: '今日已签到' }
     }
-    return { status: 'failed', message }
+    return { status: 'failed', message: `http ${response.status}, code ${envelope.code}` }
   }
 }

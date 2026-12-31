@@ -37,7 +37,7 @@ describe('startOAuthLogin', () => {
 
   it('throws when the upstream returns a non-zero code', async () => {
     globalThis.fetch = vi.fn(async () => jsonResponse(200, { code: 10001, msg: 'bad state', data: {} })) as unknown as typeof fetch
-    await expect(startOAuthLogin(IDENTITY)).rejects.toThrow(/bad state/)
+    await expect(startOAuthLogin(IDENTITY)).rejects.toThrow(/code 10001/)
   })
 
   it('throws when the envelope carries no authUrl', async () => {
@@ -143,7 +143,7 @@ describe('pollOAuthLogin', () => {
 
   it('throws on a terminal failure code', async () => {
     globalThis.fetch = vi.fn(async () => jsonResponse(200, { code: 10002, msg: 'auth failed', data: {} })) as unknown as typeof fetch
-    await expect(pollOAuthLogin('st-1', IDENTITY)).rejects.toThrow(/auth failed/)
+    await expect(pollOAuthLogin('st-1', IDENTITY)).rejects.toThrow(/code 10002/)
   })
 })
 

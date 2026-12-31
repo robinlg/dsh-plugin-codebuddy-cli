@@ -286,6 +286,8 @@ function selectionOf(
       id: model.id,
       name: model.name,
       enabled: offered.has(model.id),
+      contextWindow: model.contextWindow,
+      ...(model.reasoning?.defaultEffort ? { defaultEffort: model.reasoning.defaultEffort } : {}),
       ...model.billing?.free === true ? { free: true as const } : {},
       ...model.billing?.badges !== undefined && model.billing.badges.length > 0 ? { badges: model.billing.badges } : {},
       ...rate === undefined ? {} : { credits: rate },

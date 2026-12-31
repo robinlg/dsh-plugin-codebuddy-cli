@@ -224,6 +224,11 @@ function ModelSelection({ selection, catalogSource, onSaved, t }: {
           {catalogSource === undefined ? null : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
               <CatalogRefreshButton onRefreshed={onSaved} t={t} />
+              <span className={css.rowHint}>{t('modelCounts', {
+                selected: String(checked.size),
+                total: String(selection.choices.length),
+                local: String(selection.choices.filter(choice => choice.id.startsWith('custom-local:')).length),
+              })}</span>
             </div>
           )}
         </div>
@@ -245,8 +250,11 @@ function ModelSelection({ selection, catalogSource, onSaved, t }: {
                   <path d="M2.5 6.2l2.4 2.4 4.6-4.9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </span>
-              <span className={css.choiceName}>{choice.name}</span>
+              <span className={css.choiceName} title={[choice.id, choice.defaultEffort].filter(Boolean).join(' · ')}>{choice.name}</span>
               <span className={css.choiceMeta}>
+                {choice.contextWindow ? <span>{choice.contextWindow % 1_000_000 === 0
+                  ? String(choice.contextWindow / 1_000_000) + 'M'
+                  : String(Math.round(choice.contextWindow / 1000)) + 'K'}</span> : null}
                 {choice.badges?.map(badge => (
                   <span key={badge} className={css.badge}>{modelBadgeLabel(badge, t)}</span>
                 ))}

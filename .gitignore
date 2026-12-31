@@ -9,3 +9,12 @@ docs/verification/_probe.cjs
 docs/daily-budget-ui-draft.html
 
 *.tgz
+
+# Local CodeBuddy state and credentials
+.dsh/
+.codebuddy/
+.codebuddy-cli-*.json
+.env
+.env.*
+*.pem
+*.key

@@ -2,7 +2,7 @@
  * CodeBuddy model catalog: a static fallback list captured from the live
  * endpoint, replaced by the upstream's dynamic answer once it loads.
  *
- * The live `console/enterprises/personal/models` answer is authoritative. This
+ * The signed-in CLI catalog takes priority over the personal endpoint. This
  * fallback exists only so the provider has a usable catalog while the first
  * fetch is in flight, when the machine is offline, or when the upstream call
  * fails. It is refreshed against the live `cli` roster on each plugin release;

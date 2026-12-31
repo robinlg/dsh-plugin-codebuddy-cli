@@ -94,6 +94,7 @@ export const en = {
   accountConfirmDelete: 'Remove this account? This cannot be undone.',
   // —— Plugin-card horizontal tabs ——
   tabAccounts: 'Accounts',
+  modelCounts: '{selected} of {total} selected · {local} custom',
   tabModels: 'Available models',
   tabCreditStats: 'Credit statistics',
   tabRemaining: 'Remaining credit',
@@ -319,6 +320,7 @@ export const zh: Record<CodeBuddySettingsKey, string> = {
   accountConfirmDelete: '确定删除此账号？此操作不可撤销。',
   // —— 插件卡片横向 tab ——
   tabAccounts: '账号管理',
+  modelCounts: '已选 {selected} / {total} 个 · 自定义 {local} 个',
   tabModels: '可选模型',
   tabCreditStats: '积分统计',
   tabRemaining: '剩余积分',

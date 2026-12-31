@@ -59,6 +59,8 @@ describe('live model catalog propagation', () => {
   it('replaces the fallback roster and emits llm/models-updated', async () => {
     root = await mkdtemp(join(tmpdir(), 'dsh-codebuddy-cli-catalog-'))
     vi.stubEnv('DSH_HOME', root)
+    vi.stubEnv('HOME', root)
+    vi.stubEnv('USERPROFILE', root)
     const authPath = join(root, 'cli-auth.info')
     await writeFile(authPath, JSON.stringify({
       auth: {

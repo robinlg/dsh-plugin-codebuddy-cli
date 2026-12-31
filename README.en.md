@@ -1,5 +1,8 @@
 # DSH CodeBuddy CLI Connect
 
+This trial branch tracks the active account and enterprise in the CodeBuddy CLI cache. Open the model list in the CLI first, then refresh the catalog in DSH. The plugin checks every ten minutes and uses the personal API if no matching cache is available. Custom models in `~/.codebuddy/models.json` send prompts directly to their configured OpenAI-compatible streaming endpoints using their own keys. Only use trusted endpoints. Never distribute your local configuration. In DSH, open Plugins → Add Plugin and enter `https://github.com/robinlg/dsh-codebuddy-cli`. Chat history, tool output and attachments may be sent to the selected provider. Linked images may be downloaded without account headers. Account files are stored locally in plain text. The original project's installation links below point to upstream releases.
+
+
 [中文](./README.md) | English
 
 Reuse the CodeBuddy CLI (CodeBuddy Code) sign-in to bring its current models (GLM-5.4, GLM-5.3, DeepSeek-V4.1-Flash, DeepSeek-V4-Pro, Kimi-K3.1-Pro, MiniMax-M4, Hy4, Step-5, and more — always according to the live server roster) into DeepSeek Harness — zero configuration, ready out of the box.

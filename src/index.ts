@@ -13,6 +13,7 @@ import type {} from '@deepseek-ai/dsh-attachment'
 // catalog replaces the fallback (DSH 0.3+'s browser model directory listens).
 import type {} from '@deepseek-ai/dsh-llm'
 import { CodeBuddyCredentialStore } from './auth.ts'
+import { loadCliModels } from './cli-models.ts'
 import { CodeBuddyCatalog } from './catalog.ts'
 import { createCatalogRefreshLoop } from './catalog-refresh.ts'
 import { createCodeBuddyAdapter, CODEBUDDY_PROVIDER } from './adapter.ts'
@@ -306,7 +307,7 @@ export function apply(ctx: Context, rawConfig: Config): void {
       if (credential === undefined) return undefined
       // `current()` above avoids logging a warning on a signed-out machine;
       // `resolve()` then refreshes an expired access token before the call.
-      return client.fetchModels(await store.resolve())
+      return loadCliModels(await store.resolve(), client)
     },
     apply: (models, fetchedAt) => {
       catalog.set(models, fetchedAt)

@@ -281,7 +281,7 @@ describe('CodeBuddyUpstreamClient.fetchCredits', () => {
       JSON.stringify({ code: 1, msg: 'billing error' }),
     )))
 
-    await expect(new CodeBuddyUpstreamClient().fetchCredits(CREDENTIAL)).rejects.toThrow(/billing error/)
+    await expect(new CodeBuddyUpstreamClient().fetchCredits(CREDENTIAL)).rejects.toThrow(/code 1\b/)
   })
 
   it('throws when the upstream returns non-JSON', async () => {
@@ -360,7 +360,7 @@ describe('CodeBuddyUpstreamClient.checkIn', () => {
     vi.stubGlobal('fetch', vi.fn(async () => fakeResponse(JSON.stringify({ code: 500, msg: 'server exploded' }))))
 
     const outcome = await new CodeBuddyUpstreamClient().checkIn(CREDENTIAL)
-    expect(outcome).toEqual({ status: 'failed', message: 'server exploded' })
+    expect(outcome).toEqual({ status: 'failed', message: 'http 200, code 500' })
   })
 
   it('reports a non-JSON upstream answer as failed', async () => {

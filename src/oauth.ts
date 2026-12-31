@@ -72,7 +72,7 @@ async function readEnvelope(response: Response): Promise<{ code: number; msg: st
   try {
     parsed = JSON.parse(text)
   } catch {
-    throw new Error(`codebuddy oauth returned non-JSON (http ${response.status}): ${text.slice(0, 200)}`)
+    throw new Error(`codebuddy oauth returned non-JSON (http ${response.status})`)
   }
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error(`codebuddy oauth returned an unexpected document (http ${response.status})`)
@@ -105,6 +105,7 @@ function optionalString(value: unknown): string | undefined {
  */
 export async function startOAuthLogin(identity: CodeBuddyClientIdentity): Promise<{ authUrl: string; state: string }> {
   const response = await fetch(`${STATE_URL}?platform=CLI`, {
+    redirect: 'error',
     method: 'POST',
     headers: oauthHeaders(identity),
     body: '{}',
@@ -112,12 +113,15 @@ export async function startOAuthLogin(identity: CodeBuddyClientIdentity): Promis
   })
   const envelope = await readEnvelope(response)
   if (!response.ok || envelope.code !== 0) {
-    throw new Error(`codebuddy login state failed (http ${response.status}): ${envelope.msg}`)
+    throw new Error(`codebuddy login state failed (http ${response.status}, code ${envelope.code})`)
   }
   const state = optionalString(envelope.data['state'])
   const authUrl = optionalString(envelope.data['authUrl']) ?? optionalString(envelope.data['auth_url'])
   if (state === undefined || authUrl === undefined) {
-    throw new Error(`codebuddy login state returned no authUrl: ${envelope.msg}`)
+    throw new Error(`codebuddy login state returned no authUrl`)
+  }
+  if (!URL.canParse(authUrl) || new URL(authUrl).protocol !== 'https:') {
+    throw new Error('codebuddy login requires an HTTPS URL')
   }
   return { authUrl, state }
 }
@@ -132,6 +136,7 @@ export async function startOAuthLogin(identity: CodeBuddyClientIdentity): Promis
  */
 export async function pollOAuthLogin(state: string, identity: CodeBuddyClientIdentity): Promise<OAuthLoginResult | undefined> {
   const response = await fetch(`${TOKEN_URL}?state=${encodeURIComponent(state)}`, {
+    redirect: 'error',
     method: 'GET',
     headers: oauthHeaders(identity),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -141,11 +146,11 @@ export async function pollOAuthLogin(state: string, identity: CodeBuddyClientIde
   // Pending: keep polling.
   if (envelope.code === PENDING_CODE) return undefined
   if (envelope.code !== 0) {
-    throw new Error(`codebuddy login failed (code ${envelope.code}): ${envelope.msg}`)
+    throw new Error(`codebuddy login failed (code ${envelope.code})`)
   }
   const accessToken = optionalString(envelope.data['accessToken']) ?? optionalString(envelope.data['access_token'])
   if (accessToken === undefined) {
-    throw new Error(`codebuddy login returned no accessToken: ${envelope.msg}`)
+    throw new Error(`codebuddy login returned no accessToken`)
   }
   const refreshToken = optionalString(envelope.data['refreshToken']) ?? optionalString(envelope.data['refresh_token']) ?? ''
   const expiresIn = typeof envelope.data['expiresIn'] === 'number' ? envelope.data['expiresIn'] as number : 86400
@@ -171,6 +176,7 @@ export async function pollOAuthLogin(state: string, identity: CodeBuddyClientIde
       delete accountHeaders['X-No-Department-Info']
     }
     const accResponse = await fetch(`${ACCOUNT_URL}?state=${encodeURIComponent(state)}`, {
+      redirect: 'error',
       method: 'GET',
       headers: accountHeaders,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
