@@ -6,18 +6,11 @@
 
 ## 安装此 Fork
 
-在 DSH 的「插件 → 添加插件」中粘贴以下仓库地址。已有原版时请先切换安装来源，避免重复加载。
-
-```text
-https://github.com/robinlg/dsh-codebuddy-cli
-```
-
-> [!IMPORTANT]
-> npm 上的 `dsh-codebuddy-cli` 由原项目维护。下文使用这个包名的安装和更新命令适用于原版。试用此 Fork 请使用上面的仓库地址。
+在 DSH 的「插件 → 添加插件」中选择 npm 官方源，输入 `dsh-plugin-codebuddy-cli`。也可以通过 [GitHub 仓库地址](https://github.com/robinlg/dsh-plugin-codebuddy-cli) 安装。请只启用一个来源，避免重复加载。原项目使用的包名为 `dsh-codebuddy-cli`。
 
 ### 发布此 Fork
 
-推送到 `main` 只运行测试、打包和模拟发布。首发时，维护者需将 GitHub Actions 仓库变量 `NPM_SCOPE` 设为 npm 用户名（不含 `@`），用同一用户名构建并发布 `@用户名/dsh-codebuddy-cli`，再将 npm 可信发布者绑定到本仓库的 `release.yml`。后续推送与 `package.json` 版本一致的 `v<版本号>` 标签即可发布。未配置用户名时，预览包使用 `@dsh-preview`，发布标签会被拒绝。
+推送到 `main` 会运行测试、打包和模拟发布。推送与 `package.json` 版本一致的 `v<版本号>` 标签后，GitHub Actions 使用 npm 可信发布自动发布安装包。
 
 ## 账号与数据流向
 
@@ -57,7 +50,7 @@ https://github.com/robinlg/dsh-codebuddy-cli
 
 前置：已安装 CodeBuddy CLI 并登录（插件复用 CLI 的登录状态，重新登录自动跟随）。
 
-> **从本仓库的本地构建安装（尚未发布到 npm 时）**：在 DSH 中调用 `plugin_manager(action: "install_bundle", target: "<克隆目录>/dsh-codebuddy-cli")`，或执行 `dsh plugin --profile <profile> add <克隆目录>/dsh-codebuddy-cli`。目录安装是 link 方式，安装后不要移动或删除克隆目录；更新源码后重新 `pnpm run build` 并重载插件即可。
+> **从本仓库的本地构建安装**：在 DSH 中调用 `plugin_manager(action: "install_bundle", target: "<克隆目录>/dsh-plugin-codebuddy-cli")`，或执行 `dsh plugin --profile <profile> add <克隆目录>/dsh-plugin-codebuddy-cli`。目录安装是 link 方式，安装后不要移动或删除克隆目录；更新源码后重新 `pnpm run build` 并重载插件即可。
 
 上游插件 `0.6.0` 面向 **DSH `0.4.0-rc.1` 及以上、`0.5.0` 以下**（`engines.dsh: ^0.4.0-rc.1`），基于上游 `v0.5.1` 的模型目录刷新、每模型上限覆盖等改动，在 **DSH `0.4.0-rc.1`** 上重新构建并验证：
 
@@ -69,15 +62,15 @@ https://github.com/robinlg/dsh-codebuddy-cli
 
 ```sh
 # Web（推荐，自带预构建产物）
-dsh plugin --profile web add dsh-codebuddy-cli
+dsh plugin --profile web add dsh-plugin-codebuddy-cli
 dsh web
 
 # 或从 GitHub 源码安装
-dsh plugin --profile web add github:fu827707013/dsh-codebuddy-cli
+dsh plugin --profile web add github:robinlg/dsh-plugin-codebuddy-cli
 dsh web
 
 # Desktop（DSH Desktop 桌面版）
-dsh plugin --profile desktop add dsh-codebuddy-cli
+dsh plugin --profile desktop add dsh-plugin-codebuddy-cli
 dsh --profile desktop
 ```
 
@@ -85,11 +78,11 @@ dsh --profile desktop
 
 ```sh
 # Web
-dsh plugin --profile web update dsh-codebuddy-cli
+dsh plugin --profile web update dsh-plugin-codebuddy-cli
 dsh web
 
 # Desktop
-dsh plugin --profile desktop update dsh-codebuddy-cli
+dsh plugin --profile desktop update dsh-plugin-codebuddy-cli
 dsh --profile desktop
 ```
 
@@ -118,10 +111,10 @@ dsh --profile desktop
 ## 命令行
 
 ```sh
-dsh plugin --profile <web|desktop|dsh-tui> exec dsh-codebuddy-cli status          # 登录状态与剩余积分
-dsh plugin --profile web exec dsh-codebuddy-cli status --json                     # 机器可读输出
-dsh plugin --profile web exec dsh-codebuddy-cli doctor                            # 无密钥的环境诊断
-dsh plugin --profile web exec dsh-codebuddy-cli logout                            # 清除插件侧凭据副本
+dsh plugin --profile <web|desktop|dsh-tui> exec dsh-plugin-codebuddy-cli status          # 登录状态与剩余积分
+dsh plugin --profile web exec dsh-plugin-codebuddy-cli status --json                     # 机器可读输出
+dsh plugin --profile web exec dsh-plugin-codebuddy-cli doctor                            # 无密钥的环境诊断
+dsh plugin --profile web exec dsh-plugin-codebuddy-cli logout                            # 清除插件侧凭据副本
 ```
 
 `doctor` 会一并报告认证文件是否存在、宿主 bundle 进程是否存活（pid），并给出下一步提示；`logout` 只删除插件自己的凭据副本，CodeBuddy CLI 的登录态不受影响。

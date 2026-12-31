@@ -1,9 +1,9 @@
 # DSH CodeBuddy CLI Connect
 
 > [!IMPORTANT]
-> The unscoped npm package `dsh-codebuddy-cli` belongs to the upstream project. To try this fork, add `https://github.com/robinlg/dsh-codebuddy-cli` in DSH. The `@dsh-preview` scope in CI artifacts is for testing only.
+> Install `dsh-plugin-codebuddy-cli` from npm in DSH, or use the GitHub URL below. Enable only one copy. The original `dsh-codebuddy-cli` package belongs to the upstream project.
 
-This trial branch tracks the active account and enterprise in the CodeBuddy CLI cache. Open the model list in the CLI first, then refresh the catalog in DSH. The plugin checks every ten minutes and uses the personal API if no matching cache is available. Custom models in `~/.codebuddy/models.json` send prompts directly to their configured OpenAI-compatible streaming endpoints using their own keys. Only use trusted endpoints. Never distribute your local configuration. In DSH, open Plugins → Add Plugin and enter `https://github.com/robinlg/dsh-codebuddy-cli`. Chat history, tool output and attachments may be sent to the selected provider. Linked images may be downloaded without account headers. Account files are stored locally in plain text. The original project's installation links below point to upstream releases.
+This trial branch tracks the active account and enterprise in the CodeBuddy CLI cache. Open the model list in the CLI first, then refresh the catalog in DSH. The plugin checks every ten minutes and uses the personal API if no matching cache is available. Custom models in `~/.codebuddy/models.json` send prompts directly to their configured OpenAI-compatible streaming endpoints using their own keys. Only use trusted endpoints. Never distribute your local configuration. In DSH, open Plugins → Add Plugin and enter `https://github.com/robinlg/dsh-plugin-codebuddy-cli`. Chat history, tool output and attachments may be sent to the selected provider. Linked images may be downloaded without account headers. Account files are stored locally in plain text.
 
 
 [中文](./README.md) | English
@@ -30,7 +30,7 @@ Reuse the CodeBuddy CLI (CodeBuddy Code) sign-in to bring its current models (GL
 
 Prerequisite: the CodeBuddy CLI is installed and signed in (the plugin reuses that sign-in).
 
-> **Install this local checkout (while 0.6.0 is not on npm yet)**: call `plugin_manager(action: "install_bundle", target: "<clone>/dsh-codebuddy-cli")` in DSH, or run `dsh plugin --profile <profile> add <clone>/dsh-codebuddy-cli`. Directory installs are links — do not move or delete the clone afterwards. After changing source, run `pnpm run build` and reload the plugin.
+> **Install this local checkout**: call `plugin_manager(action: "install_bundle", target: "<clone>/dsh-plugin-codebuddy-cli")` in DSH, or run `dsh plugin --profile <profile> add <clone>/dsh-plugin-codebuddy-cli`. Directory installs are links — do not move or delete the clone afterwards. After changing source, run `pnpm run build` and reload the plugin.
 
 This plugin `0.6.0` targets **DSH `0.4.0-rc.1` and above, below `0.5.0`** (`engines.dsh: ^0.4.0-rc.1`), built on upstream `v0.5.1` (catalog refresh/backoff, per-model limit overrides, and more), and was rebuilt and verified on **DSH `0.4.0-rc.1`**:
 
@@ -44,15 +44,15 @@ This plugin `0.6.0` targets **DSH `0.4.0-rc.1` and above, below `0.5.0`** (`engi
 
 ```sh
 # Web (recommended, ships prebuilt artifacts)
-dsh plugin --profile web add dsh-codebuddy-cli
+dsh plugin --profile web add dsh-plugin-codebuddy-cli
 dsh web
 
 # Or install from GitHub source
-dsh plugin --profile web add github:fu827707013/dsh-codebuddy-cli
+dsh plugin --profile web add github:robinlg/dsh-plugin-codebuddy-cli
 dsh web
 
 # Desktop
-dsh plugin --profile desktop add dsh-codebuddy-cli
+dsh plugin --profile desktop add dsh-plugin-codebuddy-cli
 dsh --profile desktop
 ```
 
@@ -60,11 +60,11 @@ dsh --profile desktop
 
 ```sh
 # Web
-dsh plugin --profile web update dsh-codebuddy-cli
+dsh plugin --profile web update dsh-plugin-codebuddy-cli
 dsh web
 
 # Desktop
-dsh plugin --profile desktop update dsh-codebuddy-cli
+dsh plugin --profile desktop update dsh-plugin-codebuddy-cli
 dsh --profile desktop
 ```
 
@@ -93,10 +93,10 @@ Token refreshes are stored in `$DSH_HOME/.codebuddy-cli-auth.json`; the CLI's ow
 ## Command line
 
 ```sh
-dsh plugin --profile <web|desktop|dsh-tui> exec dsh-codebuddy-cli status          # sign-in state and remaining credit
-dsh plugin --profile web exec dsh-codebuddy-cli status --json                     # machine-readable output
-dsh plugin --profile web exec dsh-codebuddy-cli doctor                            # secret-free environment diagnostics
-dsh plugin --profile web exec dsh-codebuddy-cli logout                            # clear the plugin-owned credential copy
+dsh plugin --profile <web|desktop|dsh-tui> exec dsh-plugin-codebuddy-cli status          # sign-in state and remaining credit
+dsh plugin --profile web exec dsh-plugin-codebuddy-cli status --json                     # machine-readable output
+dsh plugin --profile web exec dsh-plugin-codebuddy-cli doctor                            # secret-free environment diagnostics
+dsh plugin --profile web exec dsh-plugin-codebuddy-cli logout                            # clear the plugin-owned credential copy
 ```
 
 `doctor` also reports whether the auth file was found and whether the host bundle process is alive (pid), and prints a hint for the next step. `logout` removes only the plugin's own copy; the CodeBuddy CLI keeps its sign-in.
